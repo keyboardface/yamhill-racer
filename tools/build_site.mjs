@@ -108,7 +108,7 @@ const html = (await readFile(resolve(game, 'index.html'), 'utf8'))
   .replace(/<script type="importmap">[\s\S]*?<\/script>\s*<link rel="modulepreload"[^>]*>/, '')
   .replace('<link rel="stylesheet" href="presentation.css">', '<style>' + styles + '</style>')
   .replace(/<script type="module">[\s\S]*?<\/script>/, () => '<script type="module">' + bootstrap.replaceAll('CODE/', prefix + '/') + '</script>')
-  .replace(/<script type="module" src="src\/(main|visits)\.js"><\/script>/g, '');
+  .replace(/<script type="module" src="src\/(main|visits)\.js(?:\?[^"]*)?"><\/script>/g, '');
 await writeFile(resolve(out, 'index.html'), html);
 await cp(resolve(game, 'assets'), resolve(out, 'assets'), { recursive: true });
 await cp(resolve(game, 'sw.js'), resolve(out, 'sw.js'));

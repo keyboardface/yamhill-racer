@@ -19,7 +19,12 @@ const lin = col => { const key = col.join(); let v = _lin.get(key); if (!v) { _c
 
 export class Mesh {
   constructor(seed) { this.p = []; this.c = []; this.n = []; this.seed = seed; this.glow = -1; }
-  pane(a) { this.glow = windowThreshold(this.seed, ...a); }
+  // Both negative values stay dark. Keep unlit panes distinct from masonry
+  // for impact detection, without adding an attribute to every building.
+  pane(a) {
+    const threshold = windowThreshold(this.seed, ...a);
+    this.glow = threshold < 0 ? -2 : threshold;
+  }
   // triangle facing `want` (any vector on the side it should face)
   tri(a, b, c, col, want) {
     if (want) {

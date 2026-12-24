@@ -274,6 +274,8 @@ function wallPush(v, pts, R, top, ease) {
     pen = Math.min(pen, SOFT + Math.max(0, -v.vel.y) / 120);      // keeps pace with the fall
     p.x += nx * pen; p.z += nz * pen; return 0;
   }
+  // Report the pre-response velocity. Rendering consumes this after the physics loop.
+  if (vn < -2) v.world.onBuildingImpact?.(v, bx, Math.min(p.y, wallTop), bz, nx, nz, -vn, v.vel.x*nz - v.vel.z*nx);
   v.recordImpact?.(bx, Math.min(p.y, wallTop), bz, nx, 0, nz, -vn, 'building');
   p.x += nx * pen; p.z += nz * pen;
   if (vn < 0) { v.vel.x -= nx * vn * 1.3; v.vel.z -= nz * vn * 1.3; v.vel.multiplyScalar(0.85); v.hit = Math.max(v.hit, -vn); return -vn; }

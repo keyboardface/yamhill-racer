@@ -19,6 +19,7 @@ import { loadWorld } from './world.js';
 import { createRimRing } from './rimring.js';
 import { Car, TUNING_DEFAULTS } from './car.js';
 import { Effects } from './effects.js';
+import { createBuildingDamage } from './buildingdamage.js';
 import { createRailCrossing } from './railcrossing.js';
 import { createElk } from './elk.js';
 import { DrivingFX } from './drivingfx.js';
@@ -172,6 +173,7 @@ const glider = new Glider(vehicles.car);         // G opens a hang-glider wing o
 const bikeGlider = new Glider(vehicles.bike, BIKE_GLIDER);   // …and a smaller one over the dirt bike
 // The world is empty until a start is chosen. createSpawn.move resets on loaded ground.
 const effects = new Effects(scene);
+const buildingDamage = createBuildingDamage(world, vehicles);
 const railway = createRailCrossing(scene, world);
 const herd = createElk({ scene, world, car: vehicles.car });
 const drivingFX = new DrivingFX(scene);
@@ -932,6 +934,7 @@ function frame(now) {
     }
     acc -= STEP;
   }
+  buildingDamage.update(frozen || sessionSpawn.blocked ? 0 : dt, home);
   if (elkRunning) herd.update(dt);
   if (home || (earth.active && !space.away && challenges.state !== 'idle')) challenges.update(picking || builder.open || stage ? 0 : dt);
   if (crossing) acc = 0;
