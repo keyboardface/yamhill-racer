@@ -13,10 +13,13 @@ import { installPerf } from './perf.js';
 import { createTileScenery } from './scenery.js';
 import { terrainEdgeShader, TERRAIN_CHUNK } from './terrainmesh.js';
 import { buildCampusGateGeometry } from './campusgate.js';
-import { placeCampus } from './campusmodel.js';
+import { placeCampus, Mesh as CampusMesh } from './campusmodel.js';
+import { prisonEntry } from './prisonentry.js';
+import { prisonYard } from './prisonyard.js';
 import { TRACK } from './campustrack.js';
 import { buildTrackMeshes } from './campustrackmodel.js';
 import { placeLandmarks } from './landmarksmodel.js';
+import { addShop } from './sheridanmodel.js';
 import { townRange } from './townmodel.js';
 import { aerialPaint, AERIAL_PX } from './aerialpaint.js';
 import { createTileWorkers } from './tileworkers.js';
@@ -268,9 +271,33 @@ export async function loadWorld(renderer, detailIn = {}) {
         continue;
       }
       if (b.landmarkPart) {   // hand-made landmark (landmarks.js), drawn once from its first footprint
-        if (b.landmark) { placeLandmarks(lGeos, b.landmark, td.terrainAt); yield 'buildings'; }
+        if (b.landmark?.shop) { addShop(out, b.landmark, td.terrainAt, campusMat); yield 'buildings'; }
+        else if (b.landmark) { placeLandmarks(lGeos, b.landmark, td.terrainAt); yield 'buildings'; }
         continue;
       }
+    }
+    if (td.tx === 2 && (td.tz === 1 || td.tz === 2)) {
+      if (td.tz === 1) {
+        const entrance = far => {
+          const group = new THREE.Group();
+          prisonEntry(group, td.terrainAt, far, out);
+          g.add(group);
+          return group;
+        };
+        out.campusLods.push({ near:entrance(false), far:entrance(true), cx:4540, cz:2820 });
+      }
+      const yard = far => {
+        const m = new CampusMesh(754);
+        prisonYard(m, td.terrainAt, far, td.tz);
+        const mesh = new THREE.Mesh(m.geometry(), campusMat);
+        mesh.name = 'FCI Sheridan grounds';
+        mesh.castShadow = !far;
+        mesh.receiveShadow = true;
+        g.add(mesh);
+        return mesh;
+      };
+      out.campusLods.push({ near:yard(false), far:yard(true), cx:4450, cz:3000, radius:485 });
+      yield 'buildings';
     }
     if (cGeos.length) {
       const cm = new THREE.Mesh(mergeGeometries(cGeos.map(g => nightAttribute(g))), campusMat); cm.name = 'campus'; cm.castShadow = cm.receiveShadow = true; g.add(cm); out.solids.push(cm);
@@ -488,7 +515,7 @@ export async function loadWorld(renderer, detailIn = {}) {
       showProps(v.propLods, cam, PROP_R * detail.props);
       showCampusItems(v.campusItemLods, cam, CAMPUS_ITEM_R * detail.campusItems);
       for (const c of v.campusLods) {
-        const near = Math.hypot(c.cx - cam.x, c.cz - cam.z) < detail.campusNear;
+        const near = Math.hypot(c.cx - cam.x, c.cz - cam.z) < detail.campusNear + (c.radius || 0);
         c.near.visible = near; c.far.visible = !near;
       }
     }

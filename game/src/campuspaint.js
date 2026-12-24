@@ -23,6 +23,19 @@ function quad(P, C, a, b, c, d, col) {
 export function addCampusPaint(group, ground) {
   const P = [], C = [];
   const y = (x, z, lift = 0.1) => [x, ground(x, z) + lift, z];
+  // Track-side parking. Follow the slope in short sections, including the
+  // narrow driveway leading out to the existing cross street.
+  const asphalt = [.38, .39, .39];
+  for (let x = -468; x < -458; x += 2) {
+    for (let z = 97; z < (x < -462 ? 116 : 126); z++) {
+      quad(P, C, y(x, z, .035), y(x + 2, z, .035), y(x + 2, z + 1, .035), y(x, z + 1, .035), asphalt);
+    }
+  }
+  for (const z of [99.3, 103, 106.8, 110.3, 113.8]) {
+    const mark = (u, v) => y(-465 + u, z - .58 * u + v, .06);
+    for (let u = -2.5; u < 2.5; u++) quad(P, C, mark(u, 0), mark(u + 1, 0), mark(u + 1, .12), mark(u, .12), WHITE);
+  }
+
   // eight stall marks on the pad in front of the west wing
   const { N, U } = ENTRANCE;
   const origin = [-607.2, 382.3];

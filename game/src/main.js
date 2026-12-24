@@ -19,6 +19,7 @@ import { loadWorld } from './world.js';
 import { createRimRing } from './rimring.js';
 import { Car, TUNING_DEFAULTS } from './car.js';
 import { Effects } from './effects.js';
+import { createRailCrossing } from './railcrossing.js';
 import { createElk } from './elk.js';
 import { DrivingFX } from './drivingfx.js';
 import { createCosmetics } from './cosmetics.js';
@@ -171,6 +172,7 @@ const glider = new Glider(vehicles.car);         // G opens a hang-glider wing o
 const bikeGlider = new Glider(vehicles.bike, BIKE_GLIDER);   // …and a smaller one over the dirt bike
 // The world is empty until a start is chosen. createSpawn.move resets on loaded ground.
 const effects = new Effects(scene);
+const railway = createRailCrossing(scene, world);
 const herd = createElk({ scene, world, car: vehicles.car });
 const drivingFX = new DrivingFX(scene);
 // day/night cycle + weather (atmosphere.js, daycycle.js); ?daySpeed=60 runs the clock 60× faster (testing)
@@ -906,6 +908,10 @@ function frame(now) {
   const elkRoam = home && vehicles.current === vehicles.car && !mp.inGame &&
     challenges.state === 'idle' && !sessionSpawn.blocked && !respawnHold.blocked && !firstDrive.active;
   const elkRunning = elkRoam && !frozen && !crossing && !challenges.blocked && !earth.blocked && !combat.stopped;
+  const railRoam = home && !mp.inGame && challenges.state === 'idle' && !sessionSpawn.blocked &&
+    !respawnHold.blocked && (vehicles.current === vehicles.car || vehicles.current === vehicles.bike);
+  const railPaused = frozen || crossing || challenges.blocked || earth.blocked || combat.stopped;
+  railway.update(car, railPaused ? 0 : dt, home, railRoam);
   if (!elkRoam) herd.group.visible = false;
   if (challenges.blocked || crossing) acc = 0;
   acc += crossing || sessionSpawn.blocked || frozen || respawnHold.blocked || challenges.blocked || earth.blocked ? 0 : dt;
@@ -914,6 +920,7 @@ function frame(now) {
     if (!combat.stopped) {
       autoland.step(STEP, input);
       car.step(STEP, input);
+      if (railway.blocked) railway.constrain(car);
       if (elkRunning && herd.group.visible) herd.collide();
       if (earth.active && !space.away) challenges.constrain();
       if (home) {
@@ -1043,6 +1050,7 @@ window.game = { scene, sun, effects, setCam: m => { camMode = m; }, teleport: (x
 // Read-only snapshots let input stress tests distinguish physical keys, layout aliases and smoothed steering.
 window.game.inputState = () => ({ keys: [...keys], letters: [...letters] });
 window.game.glider = glider; window.game.bikeGlider = bikeGlider;
+window.game.railway = railway;
 window.game.herd = herd;
 window.game.vehicles = vehicles;
 Object.defineProperty(window.game, 'stage', { get: () => stage }); Object.assign(window.game, { look, closeStage, replayBuffer });

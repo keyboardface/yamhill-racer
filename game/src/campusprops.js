@@ -64,7 +64,7 @@ function lampGeometry() {
   return geo;
 }
 
-// Flat plaza, a light X, and a curved walk. y sits just above the ground at the doors.
+// Flat plaza, stone inlays, and a curved walk. y sits just above the ground at the doors.
 function groundDressing(ground) {
   const { at, N, U } = ENTRANCE;
   const P = [], C = [];
@@ -73,9 +73,16 @@ function groundDressing(ground) {
     return [p[0], ground(p[0], p[1]) + 0.14, p[1]];
   };
   const slab = (n0, n1, u0, u1, col) => quad(P, C, corner(n0, u0), corner(n1, u0), corner(n1, u1), corner(n0, u1), col);
-  slab(4.4, 16, -8, 8, BRICK);
-  slab(6.2, 14.2, -1.1, 1.1, CREAM);
-  slab(8.5, 11.5, -6.2, 6.2, CREAM);
+  // Adjacent pavers share corners, so none of the stone inlays fight
+  // with a larger slab beneath them on this sloping lawn.
+  const rows = [4.4, 4.7, 6.2, 7.4, 8.5, 10, 11.5, 13, 14.2, 15.7, 16];
+  const cols = [-8, -7.7, -6.2, -4, -2, -1.1, 0, 1.1, 2, 4, 6.2, 7.7, 8];
+  for (let i = 1; i < rows.length; i++) for (let j = 1; j < cols.length; j++) {
+    const border = i === 1 || i === rows.length - 1 || j === 1 || j === cols.length - 1;
+    const path = (j === 6 || j === 7) || ((i === 5 || i === 6) && j >= 3 && j <= 10);
+    slab(rows[i - 1], rows[i], cols[j - 1], cols[j], border ? STONE : path ? CREAM :
+      (i + j) % 2 ? BRICK : [.66, .36, .26]);
+  }
   // curved walk leaving the east side of the plaza
   let prev = add(at, N, 12, U, 8);
   for (let i = 1; i <= 8; i++) {

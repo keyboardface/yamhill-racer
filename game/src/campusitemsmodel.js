@@ -3,6 +3,8 @@
 import { nightAttribute, addLampPools } from './nightlights.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { campusGarden, campusGardenGeometries } from './campusgarden.js';
+import { campusLife, campusLifeGeometries } from './campuslife.js';
 import { placeCampusItems } from './campusitems.js';
 
 export const CAMPUS_ITEM_R = 250;
@@ -53,9 +55,28 @@ export function campusItemGeometries() {
   return { disc, globe: globeMesh, lantern: lanternMesh, bench, sign, fence, hedge, tree, bollard };
 }
 
-function writeYaw(buf, i, x, y, z, yaw) {
+// Track-side pennants. The two faces share a sun and mountain motif.
+function bannerLamp() {
+  const navy = 0x183e48, gold = 0xffba45, iron = 0x283b41;
+  const parts = [
+    pole(.055, .095, 4.8, iron), pole(.12, .17, .6, iron),
+    box(1.38, .065, .08, .55, 4.57, 0, iron),
+    box(1, 2, .045, .65, 3.52, 0, navy),
+    box(1, .11, .055, .65, 2.59, 0, gold),
+    box(1, .05, .055, .65, 4.42, 0, gold),
+    lit(new THREE.CylinderGeometry(.22,.15,.42,6).translate(0,4.98,0),0xffe8bc),
+    paint(new THREE.ConeGeometry(.32,.22,6).translate(0,5.3,0),iron),
+    paint(new THREE.CylinderGeometry(.26,.26,.066,12).rotateX(Math.PI/2).translate(.65,3.91,0),gold),
+  ];
+  for (const [x,y,w,h,col,d] of [[.51,3.17,.36,.52,0xfff5d8,.08],[.84,3.08,.31,.36,0x6cb4a1,.1]]) {
+    parts.push(paint(new THREE.CylinderGeometry(w,w,d,3).rotateX(-Math.PI/2).scale(1,h/w,1).translate(x,y,0),col));
+  }
+  return mergeGeometries(parts);
+}
+
+function writeYaw(buf, i, x, y, z, yaw, scale) {
   q.setFromAxisAngle(up, yaw);
-  m4.compose(pos.set(x, y, z), q, scl);
+  m4.compose(pos.set(x, y, z), q, scl.setScalar(scale));
   m4.toArray(buf, i * 16);
 }
 
@@ -66,26 +87,44 @@ export function* addCampusItems(group, lods, td, geos, mat) {
   const placed = placeCampusItems({ paths: td.sourcePaths, buildings: td.buildings });
   const yAt = (x, z) => td.terrainAt(x, z);
   const types = [];
-  for (const name of ORDER) {
+  // Only allocate these models when the campus streams in. The tile owns them
+  // and world.dispose releases them with the rest of its unshared geometry.
+  let local = {};
+  if (td.tx === 0 && td.tz === 0) {
+    const life = campusLife(td);
+    const obstacles = Object.values(life).flat();
+    const banner = [136, 105, 80, 55, 30].map(z => ({ x: -485.6 - .016 * z, z, yaw: 0 }))
+      .filter(p => !obstacles.some(it => Math.hypot(it.x - p.x, it.z - p.z) < 3));
+    Object.assign(placed, life, { banner });
+    local = { ...campusLifeGeometries(), banner: bannerLamp() };
+    yield 'campus-life';
+    Object.assign(placed, campusGarden(td, placed));
+    Object.assign(local, campusGardenGeometries());
+    yield 'campus-garden';
+  }
+  for (const name of [...ORDER, ...Object.keys(local)]) {
     // Fixed campus props are listed globally; only their owning tile may build them.
     // Sampling another tile's clamped terrain used to leave duplicate lamps/signs in the air.
-    const items = placed[KEY[name]].filter(it =>
+    const items = placed[KEY[name] || name].filter(it =>
       it.x >= td.x0 && it.x < td.x0 + 2000 && it.z >= td.z0 && it.z < td.z0 + 2000);
     if (!items.length) continue;
-    if (['disc', 'globe', 'lantern'].includes(name)) addLampPools(group, items, (x, z) => (td.heightAt || td.terrainAt)(x, z));
+    if (['disc', 'globe', 'lantern', 'banner'].includes(name)) addLampPools(group, items, (x, z) => (td.heightAt || td.terrainAt)(x, z));
     const src = new Float32Array(items.length * 16), xz = new Float32Array(items.length * 2);
     const col = name === 'sign' ? new Float32Array(items.length * 3) : null;
     items.forEach((it, i) => {
       xz[i * 2] = it.x; xz[i * 2 + 1] = it.z;
-      writeYaw(src, i, it.x, yAt(it.x, it.z), it.z, it.yaw || 0);
+      writeYaw(src, i, it.x, yAt(it.x, it.z), it.z, it.yaw || 0, it.scale ?? 1);
       if (col) { col[i * 3] = it.color[0]; col[i * 3 + 1] = it.color[1]; col[i * 3 + 2] = it.color[2]; }
     });
-    const mesh = new THREE.InstancedMesh(geos[name], mat, items.length);
+    const mesh = new THREE.InstancedMesh(geos[name] || nightAttribute(local[name]), mat, items.length);
     mesh.name = 'campus:' + name; mesh.count = 0; mesh.visible = false;
-    mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = false;
+    mesh.frustumCulled = false;
+    const small = name === 'tufts' || name === 'wildflowers';
+    mesh.castShadow = !small && !!local[name];
+    mesh.receiveShadow = true;
     if (col) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(items.length * 3), 3);
     group.add(mesh);
-    types.push({ mesh, src, xz, n: items.length, col });
+    types.push({ mesh, src, xz, n: items.length, col, radius: small ? .44 : 1 });
   }
   if (types.length) lods.push({ x: Infinity, z: Infinity, types });
   yield 'campus-items';
@@ -99,12 +138,13 @@ export function showCampusItems(lods, cam, r = CAMPUS_ITEM_R) {
     if (dx * dx + dz * dz < MOVE2) continue;
     tile.x = cam.x; tile.z = cam.z;
     for (const t of tile.types) {
+      const cutoff = r2 * t.radius * t.radius;
       let n = 0;
       const dst = t.mesh.instanceMatrix.array;
       const cd = t.col ? t.mesh.instanceColor.array : null;
       for (let i = 0; i < t.n; i++) {
         const ox = t.xz[i * 2] - cam.x, oz = t.xz[i * 2 + 1] - cam.z;
-        if (ox * ox + oz * oz > r2) continue;
+        if (ox * ox + oz * oz > cutoff) continue;
         dst.set(t.src.subarray(i * 16, i * 16 + 16), n * 16);
         if (cd) cd.set(t.col.subarray(i * 3, i * 3 + 3), n * 3);
         n++;

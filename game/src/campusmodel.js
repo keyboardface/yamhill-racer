@@ -3,6 +3,10 @@
 // faces, rooftop units, stairs). One flat-shaded, vertex-coloured BufferGeometry per building.
 import * as THREE from '../vendor/three/three.module.js';
 import { buildingSeed, windowThreshold } from './nightwindows.js';
+import { glazing, mainDetail, gymDetail } from './campusfacade.js';
+import { brickMaterial, markMasonry } from './campusbrick.js';
+import { larsonDetail, terrace } from './larson.js';
+import { towerDetail } from './campustower.js';
 import { partPts } from './campus.js';
 import { addEntranceDressing } from './campusprops.js';
 import { addCourtyardDressing } from './campuscourt.js';
@@ -13,7 +17,7 @@ const D2R = Math.PI / 180;
 const _c = new THREE.Color(), _lin = new Map();
 const lin = col => { const key = col.join(); let v = _lin.get(key); if (!v) { _c.setRGB(col[0], col[1], col[2], THREE.SRGBColorSpace); _lin.set(key, v = [_c.r, _c.g, _c.b]); } return v; };
 
-class Mesh {
+export class Mesh {
   constructor(seed) { this.p = []; this.c = []; this.n = []; this.seed = seed; this.glow = -1; }
   pane(a) { this.glow = windowThreshold(this.seed, ...a); }
   // triangle facing `want` (any vector on the side it should face)
@@ -120,7 +124,7 @@ function evenBays(from, to, every, winW) {
   return centers;
 }
 function baysOn(m, edge, part, floor, ground, top) {
-  const w = part.win, bay = w.bays, winW = bay.w || Math.min(w.w, 1.55), winH = bay.h || w.h;
+  const w = part.win, bay = w.bays, winW = part.name === 'west wing' || bay.groups ? 2.28 : (bay.w || Math.min(w.w, 1.55)), winH = bay.h || w.h;
   const towerStart = !bay.anchor || Math.hypot(edge.p[0] - bay.anchor[0], edge.p[1] - bay.anchor[1])
     <= Math.hypot(edge.q[0] - bay.anchor[0], edge.q[1] - bay.anchor[1]);
   const along = s => towerStart ? s : edge.L - s;
@@ -153,9 +157,17 @@ function baysOn(m, edge, part, floor, ground, top) {
     for (let r = 0; r < w.rows; r++) {
       const yb = floor + r * w.sh + w.sill, yt = yb + winH;
       if (yt > top - 0.35 || yb < gnd + 0.3) continue;
-      m.pane(at(s, yb, off));
-      m.quad(at(s - winW / 2, yb, off), at(s + winW / 2, yb, off), at(s + winW / 2, yt, off), at(s - winW / 2, yt, off), w.color, face);
-      m.glow = -1;
+      if (winW > 2) {
+        // The long ranges have paired sashes separated by a narrow brick pier.
+        for (const side of [-1, 1]) {
+          const center = s + side * (winW + .2) / 4;
+          m.pane(at(center, yb, off));
+          glazing(m, at, face, center, yb, yt, (winW - .2) / 2, off, w.color);
+        }
+      } else {
+        m.pane(at(s, yb, off));
+        glazing(m, at, face, s, yb, yt, winW, off, w.color);
+      }
       m.quad(at(s - winW / 2 - 0.08, yb - 0.14, off + 0.05), at(s + winW / 2 + 0.08, yb - 0.14, off + 0.05),
         at(s + winW / 2 + 0.08, yb, off + 0.05), at(s - winW / 2 - 0.08, yb, off + 0.05), sill, face);
       const yNext = r + 1 < w.rows ? floor + (r + 1) * w.sh + w.sill : top - 0.15;
@@ -190,16 +202,33 @@ function pointedOn(m, e, w, floor, top, fixed) {
     m.quad(at(-ww / 2, yb), at(ww / 2, yb), at(ww / 2, spring), at(-ww / 2, spring), col, face);
     m.tri(at(-ww / 2, spring), at(ww / 2, spring), at(0, yt), col, face);
     m.glow = -1;
+    // Stone surrounds, a slender central mullion and two transoms. Keep the
+    // coloured glass behind them on its original night-light schedule.
+    const frame = [ .77, .63, .48 ], lead = [.16, .17, .18];
+    const trim = (a, b, height, color) => {
+      const point = (p, dy) => [p[0] + e.ox * .045, p[1] + dy, p[2] + e.oz * .045];
+      m.quad(point(a, 0), point(b, 0), point(b, height), point(a, height), color, face);
+    };
+    const half = ww / 2;
+    for (const side of [-1, 1]) {
+      const edge = half * side;
+      trim(at(edge, yb), at(edge + .11 * side, yb), spring - yb, frame);
+      trim(at(edge, spring), at(0, yt), .17, frame);
+    }
+    trim(at(-half - .15, yb - .16), at(half + .15, yb - .16), .16, frame);
+    trim(at(-.035, yb), at(.035, yb), hh, lead);
+    for (const y of [yb + hh * .33, spring]) trim(at(-half, y), at(half, y), .075, lead);
   }
 }
 
-function windowsOn(m, pts, part, floor, ground, top, far) {
+function windowsOn(m, pts, part, floor, ground, top, far, detail) {
   const w = part.win; if (!w) return;
   const es = edges(pts), front = !far && w.bays ? frontEdge(es, w.bays.face) : null;
   const arch = !far && w.pointed ? frontEdge(es, w.face) : null;
   const arch2 = !far && w.pointed && w.face2 ? frontEdge(es, w.face2) : null;
   const o = 0.05;
   for (const e of es) {
+    const at = (s, y, d) => [e.p[0] + e.ux * s + e.ox * d, y, e.p[1] + e.uz * s + e.oz * d];
     if (e === arch) { pointedOn(m, e, w, floor, top, 0); continue; }
     if (e === arch2) { pointedOn(m, e, w, floor, top, 2); continue; }
     if (w.pointed) continue;
@@ -216,7 +245,8 @@ function windowsOn(m, pts, part, floor, ground, top, far) {
         if (yt > top - 0.4 || yb < gnd + 0.3) continue;
         const ax = cx - e.ux * w.w / 2, az = cz - e.uz * w.w / 2, bx = cx + e.ux * w.w / 2, bz = cz + e.uz * w.w / 2;
         m.pane([cx, yb, cz]);
-        m.quad([ax, yb, az], [bx, yb, bz], [bx, yt, bz], [ax, yt, az], w.color, [e.ox, 0, e.oz]);
+        if (detail) glazing(m, at, [e.ox, 0, e.oz], s, yb, yt, w.w, o, w.color);
+        else m.quad([ax, yb, az], [bx, yb, bz], [bx, yt, bz], [ax, yt, az], w.color, [e.ox, 0, e.oz]);
         m.glow = -1;
       }
     }
@@ -234,7 +264,8 @@ function doorsOn(m, pts, part, floor) {
              [cx + e.ux * w / 2, floor + h, cz + e.uz * w / 2], [cx - e.ux * w / 2, floor + h, cz - e.uz * w / 2], col, [e.ox, 0, e.oz]);
     };
     if (d.frame) {   // a raised stone surround: front + its sides
-      const f = d.frame, t = 0.35;
+      // Main entrance sits on the tower face, 60 cm forward of the centre block.
+      const f = d.frame, t = d.sign ? .98 : .35;
       box(m, { c: [e.p[0] + e.ux * s + e.ox * t / 2, e.p[1] + e.uz * s + e.oz * t / 2], L: f.w, W: t, a: Math.atan2(e.uz, e.ux) / D2R, y0: -0.6, y1: f.h, color: f.color }, floor);
       if (d.leaves === 2) {
         put(d.w, d.h, t + 0.04, d.color, -d.w / 2 - 0.05);
@@ -307,10 +338,16 @@ export function buildCampusGeometry(b, ground, far = false) {
     else if (part.wallTop) {       // two-tone walls (lower storey / upper storey)
       walls(m, pts, bottom, floor + part.wallTop.y, part.wall); walls(m, pts, floor + part.wallTop.y, top, part.wallTop.color);
     } else walls(m, pts, bottom, top, part.wall);
-    windowsOn(m, pts, part, floor, ground, top, far);
-    doorsOn(m, pts, part, floor);
+    const main = !far && b.name === 'Main Building', gym = b.name === 'Gym';
+    const larson = b.name?.startsWith('Larson Hall');
+    if (larson) larsonDetail(m, part, floor, ground, far, box);
+    else windowsOn(m, pts, part, floor, ground, top, far, main || gym);
+    if (main) for (const e of edges(pts)) mainDetail(m, e, floor, part);
+    if (main && part.name === 'tower') towerDetail(m, pts, floor, top);
+    if (gym) for (const e of edges(pts)) if (e.ox > .9) gymDetail(m, e, floor);
+    if (!larson) doorsOn(m, pts, part, floor);
     roof(m, pts, part, top);
-    if (part.porch) porch(m, pts, part.porch, floor, ground);
+    if (part.porch) porch(m, pts, larson ? { ...part.porch, color: terrace } : part.porch, floor, ground);
     b.dress?.(m, part, pts, floor, top, ground);      // town buildings (towndetail.js)
     if (!far || !b.satelliteDetail) for (const bx of part.boxes || []) box(m, bx, floor);
   }
@@ -320,9 +357,13 @@ export function buildCampusGeometry(b, ground, far = false) {
 // Detailed front and the plain far copy, for a building whose windows name a bay face.
 // Other buildings are pushed onto `geos` and merged by the caller.
 export function placeCampus(group, lods, geos, building, ground, mat) {
-  const detailed = building.satelliteDetail || building.parts.some(p => p.win && p.win.bays);
+  const larson = building.name.startsWith('Larson Hall');
+  const detailed = larson || building.satelliteDetail || building.parts.some(p => p.win && p.win.bays);
   if (!detailed) { geos.push(buildCampusGeometry(building, ground)); return; }
-  const near = new THREE.Mesh(buildCampusGeometry(building, ground, false), mat);
+  const shape = buildCampusGeometry(building, ground, false);
+  const near = larson || building.name === 'Main Building'
+    ? new THREE.Mesh(markMasonry(shape, building.parts[0].wall), brickMaterial(mat))
+    : new THREE.Mesh(shape, mat);
   const far = new THREE.Mesh(buildCampusGeometry(building, ground, true), mat);
   near.name = 'campus-near'; far.name = 'campus-far';
   near.castShadow = near.receiveShadow = far.receiveShadow = true;

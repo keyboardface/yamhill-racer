@@ -5,6 +5,7 @@ import { BufferAttribute } from '../vendor/three/three.module.js';
 import { mergeGeometries } from '../vendor/three/addons/utils/BufferGeometryUtils.js';
 import { buildCampusGeometry } from './campusmodel.js';
 import { floorOf, planBuilding, roadContext } from './townbuild.js';
+import { prisonMeshes } from './sheridanprison.js';
 import { dressPart, dressPlan, streetGrid } from './towndetail.js';
 export { roadContext, streetGrid };
 
@@ -44,6 +45,8 @@ export function footprintMeshes(plan, ground, street = streetGrid()) {
   if (pts.length < 3) return null;
   try {
     const floor = floorOf(pts, ground);
+    const prison = prisonMeshes(plan, floor, ground);
+    if (prison) return prison;
     const { look, parts } = dressPlan(plan, street), shell = parts.map(p => ({ ...p, win: null, windows: null, doors: [] }));
     const near = buildCampusGeometry({ floor, parts: shell, dress: (...at) => dressPart(...at, look) }, ground);
     const far = buildCampusGeometry({ floor, parts: shell.map(p => ({ ...p, boxes: undefined })) }, ground);

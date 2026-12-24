@@ -1,5 +1,6 @@
 // What the map search finds, and in which order (no DOM; tools/placeindex_test.mjs). Names come from assets/places.json
 // (tools/build_places.py) and the race list. Loaded when search first opens.
+import { SHERIDAN, HIGHWAY, highwayFrame } from './sheridan.js';
 const SHORT = { st: 'street', rd: 'road', ave: 'avenue', av: 'avenue', dr: 'drive', ln: 'lane', ct: 'court', cir: 'circle', pl: 'place',
   blvd: 'boulevard', hwy: 'highway', pkwy: 'parkway', lp: 'loop', n: 'north', s: 'south', e: 'east', w: 'west', ne: 'northeast',
   nw: 'northwest', se: 'southeast', sw: 'southwest', ctr: 'center', centre: 'center', theatre: 'theater', mt: 'mount', ft: 'fort',
@@ -30,6 +31,15 @@ export function createPlaceIndex(data, races = []) {
   if (data?.v !== 1) throw Error('Unknown place list');
   const towns = data.towns.map(([name, x, z]) => ({ name, type: 'town', kind: name === 'Delphian' ? 'School campus' : 'Town', where: '', x, z }));
   const all = [...towns], where = (town, near) => (near ? 'near ' : '') + towns[town].name;
+  all.push({ name:'Train Crossing', type:'place', kind:'Landmark', where:'Sheridan', x:2433, z:1375 });
+  all.push({ name:'FCI Sheridan Federal Prison', type:'place', kind:'Federal Correctional Institution', where:'Sheridan', x:4560, z:2840 });
+  for (const b of HIGHWAY) {
+    const [x,,z] = highwayFrame({...b, floor:0}).p(0,0,30);
+    all.push({ name:b.name, type:'place', kind:'Landmark', where:'Sheridan', x, z });
+  }
+  for (const { shop, name, floorAt: [x,z] } of SHERIDAN) {
+    if (['frog', 'tj', 'pharmacy'].includes(shop)) all.push({ name, type: 'place', kind: 'Landmark', where: 'Sheridan', x, z: z + 12 });
+  }
   for (let i = 0; i < data.places.length; i += 6) {
     const [name, kind, town, near, x, z] = data.places.slice(i, i + 6);
     all.push({ name, type: 'place', kind: data.kinds[kind], where: where(town, near), x, z });

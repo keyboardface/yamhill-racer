@@ -1,13 +1,15 @@
-// Hand-made landmarks. Footprints are the OSM outlines already in the tiles, so the
-// collision plan does not move. The Sheridan grain elevator is not here: it was
+// Hand-made landmarks replace tile outlines, with six additional lots on
+// Sheridan Main Street. The Sheridan grain elevator is not here: it was
 // demolished, and the research says not to put it back as present-day scenery.
 // Hotel Oregon is four storeys (eaves height was not published; 3.2 m a storey).
 // The Aviation Building roof is the contractor's 39.62 m peak. The Space Museum
 // height was not published; 22 m keeps it a hall and shorter than that peak.
+import { SHERIDAN, HIGHWAY } from './sheridan.js';
 import { partPts, partTop } from './campus.js';
 
 const GLASS = [0.55, 0.66, 0.74];
 export const LANDMARKS = [
+  ...SHERIDAN, ...HIGHWAY,
 { name: 'Hotel Oregon', osm: [[19386.4, -11054.47]], floorAt: [19386.4, -11054.47], dy: 0.2,
     parts: [{ pts: [[19387.31, -11064.78], [19396.58, -11064.78], [19396.79, -11039.06], [19375.61, -11038.96], [19375.71, -11064.78]], h: 12.8, wall: [0.62, 0.58, 0.52], wallTop: { y: 3.2, color: [0.62, 0.32, 0.26] },
       roof: { type: 'flat', color: [0.38, 0.30, 0.28], parapet: 0.7 },
@@ -107,7 +109,7 @@ export function applyLandmarks(td) {
   const out = td.buildings.filter(b => {
     if (!b.pts || b.pts.length < 3) return true;
     const c = centroid(b.pts);
-    return !mine.some(m => Math.hypot(c[0] - m.osm[0][0], c[1] - m.osm[0][1]) < 1.5);
+    return !mine.some(m => m.osm && Math.hypot(c[0] - m.osm[0][0], c[1] - m.osm[0][1]) < 1.5);
   });
   for (const b of mine) {
     b.floor = td.terrainAt(b.floorAt[0], b.floorAt[1]) + (b.dy || 0);

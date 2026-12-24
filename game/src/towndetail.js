@@ -1,6 +1,7 @@
 // What a planned town building (townbuild.js) shows up close: window frames, shop fronts, porches, doors, chimneys.
 // Looks only. The roof physics (roofs.js) keeps the plan's walls and roof; nothing here is solid. Everything is
 // written into the block's one mesh by the tile worker, so it costs triangles (about 150 a house) and no draw calls.
+import { trackHouse, trackWindow } from './campusfacade.js';
 import { hash } from './townbuild.js';
 import { box, edges, shade } from './campusmodel.js';
 
@@ -153,6 +154,9 @@ export function dressPart(m, part, pts, floor, top, ground, look) {
     if (w.L > 2.2 && part.h > 2) { w.rect(w.L / 2 - .75, w.L / 2 + .75, floor - .1, floor + 2.02, .04, TRIM); w.rect(w.L / 2 - .65, w.L / 2 + .65, floor - .1, floor + 1.92, .07, shade(part.wall, .72)); w.rect(w.L / 2 - .03, w.L / 2 + .03, floor - .1, floor + 1.92, .09, TRIM); }
     return;
   }
+  // The L-shaped house just east of the campus start, identified by its corner.
+  const byTrack = kind === 'house' && pts.length === 6 && pts.some(([x, z]) => Math.abs(x + 467.52) < .1 && Math.abs(z - 148.31) < .1);
+  if (byTrack) trackHouse(walls, front);
   // houses, apartments and schools: rows of framed windows
   const school = kind === 'school', w0 = school ? 2.1 : kind === 'apartment' ? 1.3 : [1, 1.25, 1.5][Math.floor(r[4] * 3)], h0 = school ? 1.7 : kind === 'apartment' ? 1.3 : [1.45, 1.3, 1.15][Math.floor(r[4] * 3)];
   const every = school ? 2.9 : kind === 'apartment' ? 3.1 : 2.7 + r[5] * .7, shutters = kind === 'house' && r[6] < .35 && w0 < 1.4 ? look.accent : null;
@@ -165,6 +169,9 @@ export function dressPart(m, part, pts, floor, top, ground, look) {
       if (balconies && l > 0 && w === front && i % 2 === 0) {
         const f = floor + l * step; w.rect(s - .95, s + .95, f + .05, f + 2.15, .04, TRIM); w.pane(s, f + .1, 1.7, 2, .07, GLASS);
         w.ledge(s - 1.3, s + 1.3, f - .14, f + .02, 1.1, PATH); w.rect(s - 1.3, s + 1.3, f + .85, f + .97, 1.08, DARK); w.rect(s - 1.3, s + 1.3, f + .2, f + .7, 1.07, look.accent);
+      } else if (byTrack && w !== front) {
+        w.window(s, y, w0, h0, { shutters: [.12, .36, .30] });
+        trackWindow(w, s, y, w0, h0);
       } else w.window(s, y, w0, h0, { shutters, sill, bar: !school });
       if (school) w.rect(s - .03, s + .03, y, y + h0, .09, TRIM);
     });

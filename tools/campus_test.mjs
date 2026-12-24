@@ -48,3 +48,53 @@ for (const [x,z] of [[694.01,270.67],[527.07,472.1],[263.41,468.06],[122.59,282.
 assert(!CAMPUS.find(b=>b.name.startsWith('Larson')).parts[0].boxes?.length);
 assert(!CAMPUS[0].parts.find(p=>p.name==='east wing').boxes?.length);
 console.log(`PASS: kitchen uphill floor + one storey, downhill lower storey, separate collision top; road clearance ${clearance.toFixed(2)} m beyond driving edge; asphalt school strips/junctions without yellow; town yellow and woodland dirt retained.`);
+
+// The real start tile, including all decorative batches and the low graphics radius.
+const { addCampusItems, campusItemGeometries, showCampusItems } = await import('../game/src/campusitemsmodel.js');
+const group = new THREE.Group(), lods = [], geos = campusItemGeometries();
+for (const _ of addCampusItems(group, lods, td, geos, new THREE.MeshLambertMaterial())) {}
+const matrix = new THREE.Matrix4();
+showCampusItems(lods, { x: -476, z: 146 }, 150);
+for (const name of ['banner', 'wayfinder', 'satchelBench', 'campusBike', 'coupe', 'wagon', 'maples', 'shrubs', 'tufts', 'wildflowers']) {
+  const mesh = group.getObjectByName('campus:' + name);
+  assert(mesh?.visible && mesh.count > 0, name);
+  const { position, color, nightStart } = mesh.geometry.attributes;
+  assert.equal(position.count, color.count);
+  assert.equal(position.count, nightStart.count);
+  if (name === 'banner') assert(nightStart.array.some(v => v >= 0));
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, matrix);
+    assert(matrix.elements.every(Number.isFinite));
+    const [x, y, z] = matrix.elements.slice(12);
+    assert(Math.abs(y - td.terrainAt(x, z)) < .001, name);
+    assert(td.surfaceAt(x, z) <= 1, name + ' on a road or path');
+    assert(!td.buildings.some(b => b.pts && inPoly(b.pts, x, z)), name + ' in building');
+  }
+}
+showCampusItems(lods, { x: 500, z: 500 });
+assert(lods.every(tile => tile.types.every(t => !t.mesh.visible && !t.mesh.count)));
+console.log('PASS campus start scenery, night lamps, terrain placement and distance culling');
+
+// Larson's hillside elevation must keep its glass on all three exposed levels,
+// with the same lit panes in the cheap mesh and the detailed one.
+const { buildCampusGeometry } = await import('../game/src/campusmodel.js');
+const hall = CAMPUS.find(b => b.name.startsWith('Larson Hall'));
+const nearHall = buildCampusGeometry(hall, td.terrainAt);
+const farHall = buildCampusGeometry(hall, td.terrainAt, true);
+function hallPanes(geometry) {
+  const { position, nightStart } = geometry.attributes;
+  assert(position.array.every(Number.isFinite));
+  const panes = new Set(), levels = new Set();
+  for (let i = 0; i < position.count; i++) {
+    const threshold = nightStart.getX(i);
+    if (threshold < 0 || threshold === Math.fround(.15)) continue;
+    const h = position.getY(i) - hall.floor;
+    levels.add(h < 0 ? 'lower' : h < 3.4 ? 'middle' : 'upper');
+    panes.add(threshold);
+  }
+  assert.equal(levels.size, 3);
+  return panes;
+}
+assert.deepEqual(hallPanes(nearHall), hallPanes(farHall));
+assert(farHall.attributes.position.count < nearHall.attributes.position.count / 2);
+console.log('PASS Larson Hall hillside glazing, lighting and reduced far mesh');
