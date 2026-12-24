@@ -19,6 +19,7 @@ import { loadWorld } from './world.js';
 import { createRimRing } from './rimring.js';
 import { Car, TUNING_DEFAULTS } from './car.js';
 import { Effects } from './effects.js';
+import { createBreachView } from './breachview.js';
 import { createBuildingDamage } from './buildingdamage.js';
 import { createRailCrossing } from './railcrossing.js';
 import { createElk } from './elk.js';
@@ -174,6 +175,7 @@ const bikeGlider = new Glider(vehicles.bike, BIKE_GLIDER);   // …and a smaller
 // The world is empty until a start is chosen. createSpawn.move resets on loaded ground.
 const effects = new Effects(scene);
 const buildingDamage = createBuildingDamage(world, vehicles);
+const breachView = createBreachView(world, buildingDamage);
 const railway = createRailCrossing(scene, world);
 const herd = createElk({ scene, world, car: vehicles.car });
 const drivingFX = new DrivingFX(scene);
@@ -771,6 +773,7 @@ function updateCamera(dt) {
     if (firstView || camPos.distanceToSquared(tmp) > 10000) camPos.copy(tmp);
     else camPos.lerp(tmp, 1 - Math.exp(-dt * 22));
     clampChaseCamera(rp, 0.9);
+    breachView.clampCamera(camPos, rp);
     camera.position.copy(camPos);
     camera.position.x += Math.sin(shakeT * 1.3) * amp; camera.position.y += Math.sin(shakeT * 1.7 + 1) * amp;
     camLook.set(car.renderPos.x + cx * 5, camY + 0.9 + Math.sin(camPitch) * 5, car.renderPos.z + cz * 5);
@@ -913,6 +916,7 @@ function frame(now) {
   const railRoam = home && !mp.inGame && challenges.state === 'idle' && !sessionSpawn.blocked &&
     !respawnHold.blocked && (vehicles.current === vehicles.car || vehicles.current === vehicles.bike);
   const railPaused = frozen || crossing || challenges.blocked || earth.blocked || combat.stopped;
+  breachView.enable(railRoam && vehicles.current === vehicles.car);
   railway.update(car, railPaused ? 0 : dt, home, railRoam);
   if (!elkRoam) herd.group.visible = false;
   if (challenges.blocked || crossing) acc = 0;
@@ -934,6 +938,7 @@ function frame(now) {
     }
     acc -= STEP;
   }
+  breachView.update();
   buildingDamage.update(frozen || sessionSpawn.blocked ? 0 : dt, home);
   if (elkRunning) herd.update(dt);
   if (home || (earth.active && !space.away && challenges.state !== 'idle')) challenges.update(picking || builder.open || stage ? 0 : dt);

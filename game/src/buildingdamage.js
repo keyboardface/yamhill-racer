@@ -144,5 +144,18 @@ export function createBuildingDamage(world,vehicles) {
     }
     pending = null;
   }
-  return {group,update};
+  function breach(hole,speed,slide) {
+    const {x,y,z,nx,nz,width,height} = hole;
+    const overlaps = h => Math.abs((h.x-x)*nx+(h.z-z)*nz)<.8 &&
+      Math.abs((h.x-x)*nz-(h.z-z)*nx)<width/2+.7 && h.y<y+height+.7;
+    if (pending && overlaps(pending)) pending = null;
+    for (let i=marks.length-1;i>=0;i--) if (overlaps(marks[i].hit)) remove(i);
+    const hit = {x,y:y+1,z,nx,nz,ground:y,speed,slide,strength:1,
+      glass:false,color:new THREE.Color(0xb59d82)};
+    const faces = impactSurfaces(buildings(world,x,z),hit);
+    debris.burst(faces.find(f=>!f.glass) || hit);
+    const pane = faces.find(f=>f.glass);
+    debris.burst({...(pane || hit),nx:-nx,nz:-nz});
+  }
+  return {group,update,breach};
 }

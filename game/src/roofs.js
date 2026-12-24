@@ -289,6 +289,8 @@ export function collideBuilding(v, b, R) {
   const p = v.pos, bb = boxOf(b), W = v.world;
   if (Number.isFinite(b.bottom) && p.y + R < b.bottom) return 0; // Elevated builder solids have an underside.
   if (p.x < bb[0] - R - 1 || p.x > bb[2] + R + 1 || p.z < bb[1] - R - 1 || p.z > bb[3] + R + 1) return 0;
+  const through = W.breaches?.collide(v, b, R);
+  if (through != null) return through;
   // up at roof level (or just off this roof), a wall it comes down beside eases it clear; on the ground, walls bounce
   const ease = W.recentRoof?.(b) || p.y - W.terrainAt(p.x, p.z) > 2.5;
   const outer = wallPush(v, b.pts, R, (inside, x, z, y) => {
