@@ -1,5 +1,5 @@
 // Web Mercator tiles are square in the valley's fixed-scale Mercator frame.
-import { valley, mercatorToValley } from './earth/crossing.js';
+import { valley } from './earth/crossing.js';
 import { tileXToLon, tileYToLat, R_EARTH } from './earth/geo.js';
 import { USGS, USGS_Z } from './earth/usgs.js';
 
@@ -8,7 +8,9 @@ const span = valley(0,180)[0] - west;
 // Oregon's 2024 cache uses a different origin and rounded resolutions.
 // From ImageServer?f=json, tileInfo.lods[17..19].
 const oregon = 'https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/tile/{z}/{y}/{x}';
-const [osipWest,osipNorth] = mercatorToValley(-20037700,30241100);
+const scale = span/(2*Math.PI*R_EARTH);
+const osipWest = west + (Math.PI*R_EARTH-20037700)*scale;
+const osipNorth = north + (Math.PI*R_EARTH-30241100)*scale;
 const resolution = [1.1943315553297773,.5971657776648887,.2984505969011938];
 const limit = 96;
 
@@ -18,7 +20,7 @@ export function photoTiles(bounds,ppm,maxLevel=19) {
   let level = Math.min(maxLevel,Math.round(Math.log2(span*ppm/256)));
   while (level>0) {
     const local = level>USGS_Z;
-    const size = local ? resolution[level-17]*256*span/(2*Math.PI*R_EARTH) : span/2**level;
+    const size = local ? resolution[level-17]*256*scale : span/2**level;
     const originX = local ? osipWest : west, originZ = local ? osipNorth : north;
     const left = Math.floor((x0-originX)/size), right = Math.floor((x1-originX)/size);
     const top = Math.floor((z0-originZ)/size), bottom = Math.floor((z1-originZ)/size);
