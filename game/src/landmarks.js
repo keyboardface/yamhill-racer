@@ -8,7 +8,26 @@ import { SHERIDAN, HIGHWAY } from './sheridan.js';
 import { partPts, partTop } from './campus.js';
 
 const GLASS = [0.55, 0.66, 0.74];
+// Simplified infill between the existing FCI wings. The cream workshops
+// are separate halls, kept clear of both the tile seam and the yard.
+function sheridanHall(name, c, L, W, a, h, workshop = false) {
+  const red = [.76,.30,.24], pale = [.91,.91,.87];
+  const color = workshop ? pale : red;
+  return { name: 'FCI Sheridan ' + name, floorAt:c, dy:.18, parts:[{
+    rect:{ c,L,W,a }, h, wall:[.76,.73,.66], wallTop:{ y:.65, color:[.87,.84,.76] },
+    roof:{ type:'flat', color, trim: workshop ? [.55,.56,.55] : [.55,.18,.15], parapet:.28 },
+    win:{ rows:workshop ? 1 : 2, sh:3.1, sill:workshop ? 3.55 : 1.15,
+      w:workshop ? 2.55 : 1.12, h:1.12, every:workshop ? 6.4 : 3.6, color:[.31,.46,.54], margin:2.1 },
+  }] };
+}
+
 export const LANDMARKS = [
+  sheridanHall('west hall',[4533,2966],82,19,-15,6.6),
+  sheridanHall('east hall',[4610,2944],66,19,-15,6.6),
+  sheridanHall('south hall',[4672,3081],50,19,75,6.6),
+  sheridanHall('workshop A',[4573,3028],108,18,-15,6.2,true),
+  sheridanHall('workshop B',[4579,3050],108,18,-15,6.2,true),
+  sheridanHall('workshop C',[4585,3072],108,18,-15,6.2,true),
   ...SHERIDAN, ...HIGHWAY,
 { name: 'Hotel Oregon', osm: [[19386.4, -11054.47]], floorAt: [19386.4, -11054.47], dy: 0.2,
     parts: [{ pts: [[19387.31, -11064.78], [19396.58, -11064.78], [19396.79, -11039.06], [19375.61, -11038.96], [19375.71, -11064.78]], h: 12.8, wall: [0.62, 0.58, 0.52], wallTop: { y: 3.2, color: [0.62, 0.32, 0.26] },
