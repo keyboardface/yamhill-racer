@@ -17,6 +17,7 @@ function install(view,holes,ground) {
   for (const lod of [...view.buildingLods,...view.campusLods]) {
     if (!holes.some(h=>Math.abs(h.x-lod.cx)<250 && Math.abs(h.z-lod.cz)<250)) continue;
     cut(lod.near);
+    if (lod.near.isMesh) cut(lod.near.getObjectByName("Shop signs"));
     cut(lod.far);
   }
   for (const key of new Set(holes.map(h=>h.key))) {

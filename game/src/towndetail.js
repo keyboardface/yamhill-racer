@@ -1,6 +1,7 @@
 // What a planned town building (townbuild.js) shows up close: window frames, shop fronts, porches, doors, chimneys.
 // Looks only. The roof physics (roofs.js) keeps the plan's walls and roof; nothing here is solid. Everything is
 // written into the block's one mesh by the tile worker, so it costs triangles (about 150 a house) and no draw calls.
+import { drawStores } from './storefronts.js';
 import { trackHouse, trackWindow } from './campusfacade.js';
 import { hash } from './townbuild.js';
 import { box, edges, shade } from './campusmodel.js';
@@ -107,7 +108,7 @@ function shopFront(w, look, wide, rnd) {
 export function dressPart(m, part, pts, floor, top, ground, look) {
   const { kind, shop, r, rnd } = look, E = edges(pts), walls = E.map(e => new Wall(m, e, floor, top, ground)), doorPlan = part.plan.doors[0];
   const front = part.first ? walls[(doorPlan?.edge ?? 0) % E.length] : null, levels = Math.max(1, Math.round(part.h / 3)), sh = part.h / levels;
-  if (part.garage) {
+  if (part.garage && !part.stores) {
     const w = walls[1 % walls.length], s = w.L / 2, f = floor;
     if (w.L > 3) { w.rect(s - 1.45, s + 1.45, f, f + 2.35, .04, TRIM); w.rect(s - 1.3, s + 1.3, f, f + 2.2, .07, [.86, .85, .81]); for (const y of [.55, 1.1, 1.65]) w.rect(s - 1.3, s + 1.3, f + y - .025, f + y + .025, .09, [.62, .61, .58]); }
     return;
@@ -119,11 +120,21 @@ export function dressPart(m, part, pts, floor, top, ground, look) {
     if (flat) for (const w of walls) if (w === front || w.L > 5) w.rect(0, w.L, top + (part.roof.parapet || 0) - .28, top + (part.roof.parapet || 0) + .02, .06, shade(part.wall, .72));
     for (const w of walls) {
       const face = w === front, { gap, main } = face ? { gap: look.gap, main: true } : look.street(w.e);
-      if (face) shopFront(w, look, big ? 16 : w.L, rnd);
+      const slots = part.stores?.filter(s=>s.p===w.e.p && s.q===w.e.q);
+      if (slots?.length) drawStores(w,slots,look.labels);
+      else if (face) shopFront(w, look, big ? 16 : w.L, rnd);
       else if (main && gap < 5 && w.L > 6) shopFront(w, { ...look, gap }, Math.min(w.L, 9), rnd);
       if (face && flat) w.ledge(0, w.L, top + (part.roof.parapet || 0) - .05, top + (part.roof.parapet || 0) + .2, .3, shade(part.wall, 1.12));
-      if (levels > 1 && w.L > 3) for (let l = 1; l < levels; l++) for (const s of w.places(face ? 2.3 : 3.4, .7, 1)) w.window(s, floor + l * sh + .85, 1, 1.6, { frame: r[2] < .6 ? TRIM : shade(part.wall, 1.3), sill: face, bar: face });
-      if (big && face) for (const s of w.places(6, 1, .5)) if (Math.abs(s - w.L / 2) > 9) w.rect(s - .3, s + .3, floor - .5, top, .08, shade(part.wall, .85));
+      // Keep the transoms and fascia clear while retaining upper-floor glazing.
+      const firstSill = slots?.length ? Math.max(...slots.map(({u})=>w.soil(u,.1))) + (slots.some(({store})=>store.style==='market') ? 5.55 : 4.35) : -Infinity;
+      if (levels > 1 && w.L > 3) for (let l=1;l<levels;l++) {
+        const y = Math.max(firstSill, floor + l * sh + .85);
+        const height = slots?.length ? Math.min(1.6, top - y - .32) : 1.6;
+        if (height < .95) continue;
+        for (const s of w.places(face ? 2.3 : 3.4, .7, 1))
+          w.window(s, y, 1, height, { frame: r[2] < .6 ? TRIM : shade(part.wall, 1.3), sill: face, bar: face });
+      }
+      if (big && face && !slots?.length) for (const s of w.places(6, 1, .5)) if (Math.abs(s - w.L / 2) > 9) w.rect(s - .3, s + .3, floor - .5, top, .08, shade(part.wall, .85));
     }
     return;
   }

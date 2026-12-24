@@ -5,6 +5,7 @@ import { BufferAttribute } from '../vendor/three/three.module.js';
 import { mergeGeometries } from '../vendor/three/addons/utils/BufferGeometryUtils.js';
 import { buildCampusGeometry } from './campusmodel.js';
 import { floorOf, planBuilding, roadContext } from './townbuild.js';
+import { placeStores } from './storefronts.js';
 import { prisonMeshes } from './sheridanprison.js';
 import { dressPart, dressPlan, streetGrid } from './towndetail.js';
 export { roadContext, streetGrid };
@@ -40,7 +41,7 @@ export function blockOf(plan) {
 }
 
 // Near mesh (windows, doors, porches: towndetail.js) and a far mesh (walls and roof only), in the same colours.
-export function footprintMeshes(plan, ground, street = streetGrid()) {
+export function footprintMeshes(plan, ground, street = streetGrid(), stores) {
   const pts = plan.parts[0]?.pts || [];
   if (pts.length < 3) return null;
   try {
@@ -48,10 +49,15 @@ export function footprintMeshes(plan, ground, street = streetGrid()) {
     const prison = prisonMeshes(plan, floor, ground);
     if (prison) return prison;
     const { look, parts } = dressPlan(plan, street), shell = parts.map(p => ({ ...p, win: null, windows: null, doors: [] }));
+    if (stores?.length) {
+      placeStores(shell,stores);
+      look.labels = [];
+      look.shop = true;
+    }
     const near = buildCampusGeometry({ floor, parts: shell, dress: (...at) => dressPart(...at, look) }, ground);
     const far = buildCampusGeometry({ floor, parts: shell.map(p => ({ ...p, boxes: undefined })) }, ground);
     if (!near.getAttribute('position')?.count) { near.dispose(); far.dispose(); return null; }
-    return { near, far };
+    return { near, far, labels:look.labels };
   } catch {
     return null;
   }

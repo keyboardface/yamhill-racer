@@ -20,6 +20,7 @@ import { TRACK } from './campustrack.js';
 import { buildTrackMeshes } from './campustrackmodel.js';
 import { placeLandmarks } from './landmarksmodel.js';
 import { addShop } from './sheridanmodel.js';
+import { addShopSigns } from './shopsigns.js';
 import { townRange } from './townmodel.js';
 import { aerialPaint, AERIAL_PX } from './aerialpaint.js';
 import { createTileWorkers } from './tileworkers.js';
@@ -236,6 +237,7 @@ export async function loadWorld(renderer, detailIn = {}) {
       const far = new THREE.Mesh(restoreGeometry(cell.far), buildingMat);
       near.receiveShadow = far.receiveShadow = true;
       near.visible = far.visible = false;
+      if (cell.labels?.length) addShopSigns(out,near,cell.labels);
       g.add(near, far); out.buildingLods.push({ near, far, cx: cell.cx, cz: cell.cz });
       if (job.previous) yield* upload(far);
       yield 'buildings';

@@ -222,7 +222,7 @@ export function planBuilding(footprint, context = {}) {
   const box = bounds(rotate(src, -ang));
   const aspect = Math.max(box.L, box.W) / Math.max(0.5, Math.min(box.L, box.W));
   const near = closestRoad(cx, cz, context.roads);
-  const kind = classify(area, aspect, footprint.h || 0, near.mainD);
+  const kind = footprint.commercial ? 'commercial' : classify(area, aspect, footprint.h || 0, near.mainD);
   let quads = decompose(src, ang).filter(q => areaOf(q) > 1 && insideFoot(src, q));
   const covered = quads.reduce((s, q) => s + areaOf(q), 0);
   if (!quads.length || covered > area * 1.05) quads = [src];
@@ -232,7 +232,7 @@ export function planBuilding(footprint, context = {}) {
     : kind === 'school' ? (rnd() < 0.5 ? 1 : 2)
     : kind === 'apartment' ? 2 + (rnd() < 0.5 ? 0 : 1)
     : 1 + Math.floor(rnd() * 3);
-  const wallH = kind === 'outbuilding' ? 2.5
+  const wallH = footprint.commercial ? footprint.h : kind === 'outbuilding' ? 2.5
     : kind === 'warehouse' ? 5.5
     : kind === 'church' ? 8
     : kind === 'school' ? 3.4 * levels

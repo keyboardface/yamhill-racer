@@ -147,11 +147,12 @@ export function* tileMeshes(td, W) {
     if (b.campusPart || b.landmarkPart) continue;
     if (!b.pts || b.pts.length < 3) continue;
     const plan = planFootprint(b, roads);
-    const meshes = footprintMeshes(plan, td.terrainAt, street);
+    const meshes = footprintMeshes(plan, td.terrainAt, street, b.stores);
     if (meshes) {
       const block = blockOf(plan);
       let cell = cells.get(block.key);
       if (!cell) cells.set(block.key, cell = { cx: block.cx, cz: block.cz, near: [], far: [] });
+      if (meshes.labels) (cell.labels??=[]).push(...meshes.labels);
       cell.near.push(meshes.near); cell.far.push(meshes.far);
     }
     if (++planned % 8 === 0) yield 'buildings';
@@ -159,7 +160,7 @@ export function* tileMeshes(td, W) {
   for (const cell of cells.values()) {
     const nearG = mergeBlock(cell.near), farG = mergeBlock(cell.far);
     if (!nearG || !farG) { nearG?.dispose(); farG?.dispose(); continue; }
-    out.buildingLods.push({ near: packGeometry(nearG), far: packGeometry(farG), cx: cell.cx, cz: cell.cz });
+    out.buildingLods.push({ labels:cell.labels, near: packGeometry(nearG), far: packGeometry(farG), cx: cell.cx, cz: cell.cz });
     yield 'buildings';
   }
   out.props = dropProps(placeProps({ paths: td.sourcePaths, junctions: td.renderJunctions, buildings: td.buildings }), td.signs?.paint.off);
