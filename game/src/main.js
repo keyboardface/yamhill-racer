@@ -19,6 +19,7 @@ import { loadWorld } from './world.js';
 import { createRimRing } from './rimring.js';
 import { Car, TUNING_DEFAULTS } from './car.js';
 import { Effects } from './effects.js';
+import { createElk } from './elk.js';
 import { DrivingFX } from './drivingfx.js';
 import { createCosmetics } from './cosmetics.js';
 import { createGarage } from './garage.js';
@@ -170,6 +171,7 @@ const glider = new Glider(vehicles.car);         // G opens a hang-glider wing o
 const bikeGlider = new Glider(vehicles.bike, BIKE_GLIDER);   // …and a smaller one over the dirt bike
 // The world is empty until a start is chosen. createSpawn.move resets on loaded ground.
 const effects = new Effects(scene);
+const herd = createElk({ scene, world, car: vehicles.car });
 const drivingFX = new DrivingFX(scene);
 // day/night cycle + weather (atmosphere.js, daycycle.js); ?daySpeed=60 runs the clock 60× faster (testing)
 const atmosphere = createAtmosphere({ scene, sun, sunDirection: SUN_DIR, world, calm: calmFlashes, speed: Number(new URLSearchParams(location.search).get('daySpeed')) || 1 });
@@ -901,9 +903,29 @@ function frame(now) {
   // the V picker and the race menu pause the game like the Garage (race clock too), except in multiplayer where the
   // others play on
   const picking = (vehicles.open || challenges.menuOpen) && !mp.inGame, frozen = !!net?.watching || garage.open || picking || builder.open || !!stage;
+  const elkRoam = home && vehicles.current === vehicles.car && !mp.inGame &&
+    challenges.state === 'idle' && !sessionSpawn.blocked && !respawnHold.blocked && !firstDrive.active;
+  const elkRunning = elkRoam && !frozen && !crossing && !challenges.blocked && !earth.blocked && !combat.stopped;
+  if (!elkRoam) herd.group.visible = false;
   if (challenges.blocked || crossing) acc = 0;
   acc += crossing || sessionSpawn.blocked || frozen || respawnHold.blocked || challenges.blocked || earth.blocked ? 0 : dt;
-  while (acc >= STEP && !crossing && !challenges.blocked && !respawnHold.blocked && !earth.blocked && !builder.open) { car.savePrev(); if (!combat.stopped) { autoland.step(STEP, input); car.step(STEP, input); if (earth.active && !space.away) challenges.constrain(); if (home) { builder.step(vehicles.current); mpCollisions?.step(STEP); challenges.constrain(); rim?.constrain(car); } } acc -= STEP; }
+  while (acc >= STEP && !crossing && !challenges.blocked && !respawnHold.blocked && !earth.blocked && !builder.open) {
+    car.savePrev();
+    if (!combat.stopped) {
+      autoland.step(STEP, input);
+      car.step(STEP, input);
+      if (elkRunning && herd.group.visible) herd.collide();
+      if (earth.active && !space.away) challenges.constrain();
+      if (home) {
+        builder.step(vehicles.current);
+        mpCollisions?.step(STEP);
+        challenges.constrain();
+        rim?.constrain(car);
+      }
+    }
+    acc -= STEP;
+  }
+  if (elkRunning) herd.update(dt);
   if (home || (earth.active && !space.away && challenges.state !== 'idle')) challenges.update(picking || builder.open || stage ? 0 : dt);
   if (crossing) acc = 0;
   car.interpolate(acc / STEP);          // draw the car between physics steps so motion is smooth
@@ -1021,6 +1043,7 @@ window.game = { scene, sun, effects, setCam: m => { camMode = m; }, teleport: (x
 // Read-only snapshots let input stress tests distinguish physical keys, layout aliases and smoothed steering.
 window.game.inputState = () => ({ keys: [...keys], letters: [...letters] });
 window.game.glider = glider; window.game.bikeGlider = bikeGlider;
+window.game.herd = herd;
 window.game.vehicles = vehicles;
 Object.defineProperty(window.game, 'stage', { get: () => stage }); Object.assign(window.game, { look, closeStage, replayBuffer });
 window.game.space = space;

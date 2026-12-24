@@ -38,6 +38,8 @@ Drag to pan the map. **Garage**, **Atmosphere**, and **How to play?** are in the
 
 A gamepad works too (right trigger, left trigger, left stick, A for handbrake).
 
+Watch for elk when driving a car in solo free roam. The herd can wander onto the road.
+
 ## How the world is made
 - **Ground** — USGS 3DEP lidar elevation.
 - **Forest** — trees are placed wherever the canopy-height data says trees really are.
