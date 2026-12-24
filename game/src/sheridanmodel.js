@@ -6,6 +6,7 @@ import { greenFrog } from './greenfrog.js';
 import { shopFront } from './sheridanshops.js';
 import { sheridanStreet } from './sheridanstreet.js';
 import { highwayDetail, highwaySigns } from './highwaystores.js';
+import { mainFuel, fuelSigns } from './mainfuel.js';
 import { storefront } from './sheridan.js';
 
 const angle = -Math.atan(.08)*180/Math.PI;
@@ -53,7 +54,8 @@ function neighbours(m,p,kind,far) {
 export function shopGeometry(building,ground,far) {
   const { shop, floorAt, floor } = building, p = storefront(floorAt[0],floor);
   return buildCampusGeometry({ ...building, dress(m) {
-    if (shop === 'dq' || shop === 'market') highwayDetail(m,building,ground,far);
+    if (shop === 'marathon') mainFuel(m,building,ground,far);
+    else if (shop === 'dq' || shop === 'market') highwayDetail(m,building,ground,far);
     else if (shop === 'frog') {
       greenFrog(m,p,far);
       frogSign(m,p);
@@ -116,7 +118,8 @@ export function addShop(out,b,ground,mat) {
   near.name = far.name = b.name;
   near.castShadow = near.receiveShadow = far.receiveShadow = true;
   near.visible = far.visible = false;
-  if (b.shop === 'dq' || b.shop === 'market') highwaySigns(out,near,b,ground);
+  if (b.shop === 'marathon') fuelSigns(out,near,b,ground);
+  else if (b.shop === 'dq' || b.shop === 'market') highwaySigns(out,near,b,ground);
   else addSign(out,near,b);
   out.detail.add(near,far);
   out.campusLods.push({ near, far, cx:b.floorAt[0], cz:b.floorAt[1] });

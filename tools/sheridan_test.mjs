@@ -16,7 +16,10 @@ const data = await readTileData(async f => {
 }, W.packed);
 const tile = makeTileData(W,2,1,data);
 const shops = tile.buildings.filter(b => b.landmark?.shop);
-assert.equal(shops.length,6);
+assert.equal(shops.length,7);
+for (const x of [3572,3575,3578]) for (let z=1263;z<=1279;z++) {
+  assert(!tile.buildings.some(b=>inPoly(b.pts,x,z)), 'old canopy still blocks pump lanes');
+}
 const index = createPlaceIndex(json('places.json'));
 for (const building of shops) {
   const b = building.landmark, [a,c,,e] = building.pts;
@@ -28,7 +31,7 @@ for (const building of shops) {
     if (building === other || !other.pts) continue;
     assert(!other.pts.some(([x,z]) => inPoly(building.pts,x,z)), b.name + ' overlap');
   }
-  if (['frog','tj','pharmacy'].includes(b.shop)) {
+  if (['frog','tj','pharmacy','marathon'].includes(b.shop)) {
     const result = index.find(b.name)[0];
     assert.equal(result.name,b.name);
     assert.equal(tile.surfaceAt(result.x,result.z),3);

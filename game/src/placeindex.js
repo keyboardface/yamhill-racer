@@ -38,6 +38,7 @@ export function createPlaceIndex(data, races = []) {
     all.push({ name:b.name, type:'place', kind:'Landmark', where:'Sheridan', x, z });
   }
   for (const { shop, name, floorAt: [x,z] } of SHERIDAN) {
+    if (shop === 'marathon') all.push({ name, type:'place', kind:'Gas station', where:'Sheridan', x:3575, z:1292 });
     if (['frog', 'tj', 'pharmacy'].includes(shop)) all.push({ name, type: 'place', kind: 'Landmark', where: 'Sheridan', x, z: z + 12 });
   }
   for (let i = 0; i < data.places.length; i += 6) {

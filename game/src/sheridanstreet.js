@@ -87,7 +87,7 @@ export function sheridanStreet(m, ground, far) {
   }
   if (!far) {
     for (const x of [3513,3530,3550,3568,3583,3618,3650,3677]) lamp(x,10.6);
-    for (const x of [3578,3613,3652,3668]) lamp(x,-10.4);
+    for (const x of [3613,3652,3668]) lamp(x,-10.4);
   }
 
   // The corner mast carries a pair of signal heads over Bridge Street and

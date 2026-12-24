@@ -16,7 +16,17 @@ function store(kind, name, x, width, depth, h, wall) {
     parts:[{ pts, wall, h, roof:{ type:'flat', color:[.36,.35,.32], parapet:.3, trim:wall } }] };
 }
 
+// At Main and Bridge the mapped rectangle is the pump canopy, not a house.
+// Match its centroid and move the solid footprint back to the market wall.
+export const MAIN_FUEL = {
+  shop:'marathon', name:'American Market Marathon Gas Station', osm:[[3575.22,1270.78]],
+  floorAt:[3576.7,1255], dy:.04,
+  parts:[{ rect:{c:[3576.45,1250.01],L:20,W:10,a:-2.86}, wall:[.91,.85,.72], h:4.55,
+    roof:{type:'flat',color:[.55,.54,.51],parapet:.2,trim:[.35,.32,.26]} }],
+};
+
 export const SHERIDAN = [
+  MAIN_FUEL,
   store('west', 'West Main shops', 3516, 20, 14, 5, [.65,.44,.34]),
   store('tj', "TJ's Superette", 3549, 14, 14, 5.7, [.65,.35,.25]),
   store('pharmacy', 'Sheridan Pharmacy', 3618, 14, 18, 5.7, [.79,.65,.49]),
