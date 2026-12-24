@@ -1,3 +1,4 @@
+import { createMapLayers } from './maplayers.js';
 import { lazy, ignoreLoadError } from './lazy.js';
 let createPlacePicker, createEarthMap, zoomForSpan, createSpaceMap;
 export const loadEarth = lazy(async () => {
@@ -93,9 +94,9 @@ export async function createMinimap(base = './assets/', { lazyTabs = false } = {
   corner.innerHTML = '<canvas></canvas><button aria-label="Open full map">⤢</button><span class="mm-n">N</span>';
   const full = document.createElement('div');
   full.id = 'fullmap';
-  full.innerHTML = '<canvas></canvas><div class="fm-hint">↱ for road directions · click to drop a pin · scroll or + − to zoom · drag to move · {map} or Esc to close</div>' +
-    '<div class="fm-status" aria-live="polite"></div><div class="fm-scale"></div><div class="fm-zoom"><button data-z="in" title="Zoom in ({zoomIn})">+</button><button data-z="out" title="Zoom out ({zoomOut})">−</button>' +
-    '<button data-z="fit" title="Whole map ({zoomFit})">⤢</button><button data-z="car" title="Centre on car">◎</button>' +
+  full.innerHTML = '<canvas></canvas><div class="fm-hint">Click to pin · drag to move · scroll or {zoomIn} {zoomOut} to zoom · {zoomFit} for overview · {map} or Esc to close</div>' +
+    '<div class="fm-status" aria-live="polite"></div><div class="fm-scale"></div><div class="fm-zoom"><button data-z="in" title="Zoom in ({zoomIn})" aria-label="Zoom in">+</button><button data-z="out" title="Zoom out ({zoomOut})" aria-label="Zoom out">−</button>' +
+    '<button data-z="fit" title="Whole map ({zoomFit})" aria-label="Whole map"><span>Overview</span>⤢</button><button data-z="car" title="Centre on player" aria-label="Centre on player"><span>My location</span>◎</button>' +
     '<button data-z="directions" title="Road directions" aria-label="Road directions">↱</button><button data-z="unpin" title="Remove the pin ({removePin})">📍</button><button data-z="close" title="Close ({map})">✕</button></div>';
   const routeBadge = '<div class="mm-route" hidden><span></span><button type="button" aria-label="Clear directions" title="Clear directions">✕</button></div>';
   corner.insertAdjacentHTML('beforeend', routeBadge);
@@ -151,6 +152,20 @@ export async function createMinimap(base = './assets/', { lazyTabs = false } = {
       font: 700 20px/1 system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 8px #0005; }
     #fullmap .fm-zoom button:hover { background: #000e; }
     #fullmap .fm-zoom button:disabled { opacity: .35; cursor: default; }
+    #fullmap .fm-zoom button span { display:none; }
+    #fullmap:not(.spawn-picker,.space-view) .fm-zoom { align-items:flex-end; }
+    #fullmap:not(.spawn-picker,.space-view) .fm-zoom button:is([data-z="in"],[data-z="out"]) { width:44px; height:44px; font-size:24px; }
+    @media (max-width:740px) {
+      #fullmap:not(.spawn-picker) .fm-hint { display:none; }
+      #fullmap .fm-status { max-width:48vw; }
+    }
+    @media (min-width:580px) {
+      #fullmap:not(.spawn-picker,.space-view) .fm-zoom button:has(span) {
+        width:120px; padding:0 11px; display:flex; align-items:center; justify-content:space-between; background:#10251fee;
+      }
+      #fullmap:not(.spawn-picker,.space-view) .fm-zoom button span { display:inline; font:600 13px system-ui; }
+      #fullmap:not(.spawn-picker,.space-view) .fm-zoom button:has(span):hover { background:#36705b; }
+    }
     #fullmap .fm-zoom button[data-z="close"] { font-size: 16px; }
     #fullmap .fm-zoom button[data-z="unpin"] { margin-top: 8px; font-size: 16px; position: relative; }
     #fullmap .fm-zoom button[data-z="unpin"]::after { content: ''; position: absolute; left: 7px; right: 7px; top: 17px;
@@ -164,7 +179,8 @@ export async function createMinimap(base = './assets/', { lazyTabs = false } = {
 
   let directionMode = false, directionBegin = null, directionChoose = null, directionClear = null, directions = null;
   let searchBegin = null, found = null;                  // found: the place the search shows, ringed on the map
-  const closeListeners = [];
+  const layers = createMapLayers(full);
+  const closeListeners = [layers.stop];
   const searchHost = full.querySelector('.fm-find');
   const goPin = searchHost.querySelector('[data-pin]');
   searchHost.querySelector('button').addEventListener('click', () => searchBegin?.());
@@ -211,6 +227,7 @@ export async function createMinimap(base = './assets/', { lazyTabs = false } = {
     }
     spaceView = name === 'Solar system' && !!spaceMap;
     earthView = name === 'Earth';
+    if (spaceView || earthView) layers.stop();
     if (earthView && !earthPanel) {
       earthPanel = document.createElement('div'); earthPanel.className = 'fm-earth';
       full.append(earthPanel);
@@ -253,12 +270,20 @@ export async function createMinimap(base = './assets/', { lazyTabs = false } = {
 
   // full map view: zoom 1 = whole map fits; (vx, vy) = image pixel at the centre of the canvas
   const MAX_ZOOM = 1024;         // vector detail remains crisp down to individual metres
-  let zoom = 1, vx = mapW / 2, vy = mapH / 2, carPx = [vx, vy];
+  // Show up to 750 m on the short side, close enough for individual buildings.
+  const playerZoom = () => Math.max(64, Math.min(128, Math.ceil(.75 * mapW * mpp / Math.min(fc.clientWidth,fc.clientHeight))));
+  let zoom = 1, vx = mapW / 2, vy = mapH / 2, carPx = null;
   const toggle = v => {
     if (spawnPicker && v !== true) return;
     open = v ?? !open; full.classList.toggle('open', open); corner.classList.toggle('hidden', open);
     if (!open) { detail.update([0,0,0,0],0); moving = false; for (const fn of closeListeners) fn(); }
-    if (open) { refreshSpace(); zoom = 1; vx = mapW / 2; vy = mapH / 2; settle.reset(); }       // always opens on the whole map
+    if (open) {
+      refreshSpace();
+      const local = !spawnPicker && !spaceAway && !earthAway;
+      zoom = local ? playerZoom() : 1;
+      [vx, vy] = local && carPx ? carPx : [mapW / 2, mapH / 2];
+      settle.reset();
+    }
     if (open && earthAway && earthAt && earthPicker) {         // Earth mode: on the player, ready to zoom out
       earthPicker.focus(earthAt.lat, earthAt.lon, EARTH_FULL_ZOOM); earthPicker.setPlayer(earthAt.lat, earthAt.lon, earthAt.heading);
     }
@@ -375,10 +400,10 @@ export async function createMinimap(base = './assets/', { lazyTabs = false } = {
     }
     if (['in', 'out', 'fit', 'car'].includes(z)) quiet.touch(performance.now());
     if (z === 'directions' && !spawnPicker) directionBegin?.();
-    else if (z === 'in') easeTo(ZOOM_STEP);
-    else if (z === 'out') easeTo(1 / ZOOM_STEP);
+    else if (z === 'in') easeTo(spawnPicker ? ZOOM_STEP : 2);
+    else if (z === 'out') easeTo(spawnPicker ? 1 / ZOOM_STEP : .5);
     else if (z === 'fit') { goal = null; zoom = 1; clampView(); }
-    else if (z === 'car') { goal = null; zoom = Math.max(zoom, 40); [vx, vy] = carPx; clampView(); }
+    else if (z === 'car' && carPx) { goal = null; zoom = playerZoom(); [vx, vy] = carPx; clampView(); }
     else if (z === 'close') toggle(false);
     else if (z === 'unpin' && !spawnPicker) setPin(null);
   }
@@ -477,7 +502,9 @@ export async function createMinimap(base = './assets/', { lazyTabs = false } = {
       }
     }
     if (open ? earthView : earthAway && earthFrame && !spaceAway) return;     // the Earth map stands in for the Yamhill one
-    const [px, py] = toPx(x, z);
+    if (!carPx && open && zoom === playerZoom() && !spawnPicker && !found) [vx, vy] = toPx(x, z);
+    carPx = toPx(x, z);
+    const [px, py] = carPx;
     if (waiters.length && !busyNow()) while (waiters.length) waiters.shift()();   // street detail parsing held meanwhile
     if (!open) {
       const d = fit(cc), W = cc.width, H = cc.height;
@@ -513,7 +540,7 @@ export async function createMinimap(base = './assets/', { lazyTabs = false } = {
         zoomAt(step.zoom / zoom, goal.fx * fc.width, goal.fy * fc.height);
         if (step.done) goal = null;
       }
-      carPx = [px, py]; clampView();
+      clampView();
       // still or moving by the view alone (not the canvas size, which follows it): moving frames draw at ratio 1
       moving=!settle.step([fc.clientWidth,fc.clientHeight,vx,vy,zoom].join(':'),now);
       const d = fit(fc, drawRatio(Math.min(devicePixelRatio, 2), moving)), W = fc.width, H = fc.height;
@@ -552,7 +579,10 @@ export async function createMinimap(base = './assets/', { lazyTabs = false } = {
         fctx.restore();
       }
       const stats=detail.stats,level=mapDetailLevel(ppm/d),status=statusEl;
-      const statusText=level===0?'County overview':stats.pending?'Loading street detail…':stats.failed||stats.manifestError?'Some detail unavailable · overview remains visible':level===1?'Neighborhood map':level===2?'Streets & buildings':'Street-level detail';
+      fctx.save(); clipRim(fctx);
+      const photoStatus = !spawnPicker && layers.draw(fctx,bounds,ppm,d,moving,pin,found);
+      fctx.restore();
+      const statusText=photoStatus || (level===0?'County overview':stats.pending?'Loading street detail…':stats.failed||stats.manifestError?'Some detail unavailable · overview remains visible':level===1?'Neighborhood map':level===2?'Streets & buildings':'Street-level detail');
       if(status.textContent!==statusText)status.textContent=statusText;
       const target=100*d/ppm,power=10**Math.floor(Math.log10(target)),step=[1,2,5,10].find(n=>n*power>=target)||10,metres=step*power;
       const scaleWidth=(metres*ppm/d)+'px', scaleText=metres>=1000?(metres/1000)+' km':metres+' m';
